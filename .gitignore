@@ -7,3 +7,5 @@ infra/*.tfstate*
 infra/terraform.tfvars
 infra/backend.hcl
 infra/tfplan
+env.sh
+infra/*.tfplan
