@@ -1,6 +1,6 @@
 # Radar Canasta — Alertas tempranas de precios de alimentos en Google Cloud
 
-Repositorio del proyecto final del curso **Computación en la Nube** (Maestría en Inteligencia Artificial y Ciencia de Datos, Universidad Autónoma de Occidente). **Grupo 7:** Angie Tatiana Rodríguez Duque y Kevin Fernando Rodríguez Duque. **Docente:** Juan Guillermo Gómez Torres.
+Repositorio del proyecto final del curso **Computación en la Nube** (Maestría en Inteligencia Artificial y Ciencia de Datos, Universidad Autónoma de Occidente). **Grupo 2:** Angie Tatiana Rodríguez Duque y Kevin Fernando Rodríguez Duque. **Docente:** Juan Guillermo Gómez Torres.
 
 Radar Canasta le dice a un hogar o a un tendero, antes de ir a la plaza, qué alimentos están subiendo o bajando de precio más de lo normal, cuánto cuestan hoy en pesos y cuánto se espera que cuesten en los próximos tres meses. Usa los datos oficiales del **DANE (SIPSA)** y una arquitectura **serverless orientada a eventos** que está desplegada y funcionando en Google Cloud: cada día hábil descarga el boletín, lo carga en BigQuery, lo compara con un pronóstico de BigQuery ML y envía las alertas a Telegram sin intervención humana.
 
