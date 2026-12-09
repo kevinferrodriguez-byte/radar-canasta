@@ -1,0 +1,10 @@
+# Copiado automáticamente a terraform.tfvars por scripts/00_preparar_proyecto.sh
+project_id = "MI_PROYECTO"
+region     = "us-central1"
+
+# Presupuesto: déjenlo en false si no administran la cuenta de facturación
+# (por ejemplo, créditos educativos); en ese caso se crea desde la consola.
+crear_presupuesto  = false
+billing_account_id = ""
+presupuesto        = 10
+moneda             = "USD"

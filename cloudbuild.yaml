@@ -1,0 +1,65 @@
+# Integración y despliegue continuo con canario (ADR-09).
+#   gcloud builds submit --config cloudbuild.yaml .
+# 1) pruebas  2) imagen  3) revisión nueva sin tráfico (etiqueta «canario»)
+# 4) prueba de humo contra la revisión canario  5) 10 % del tráfico
+# 6) segunda prueba de humo  7) 100 % del tráfico  (si la prueba falla, el canario vuelve a 0 % y el build termina en error)
+substitutions:
+  _REGION: us-central1
+  _IMAGEN: us-central1-docker.pkg.dev/${PROJECT_ID}/radar/app:${BUILD_ID}
+options:
+  logging: CLOUD_LOGGING_ONLY
+  dynamicSubstitutions: true
+
+steps:
+  - id: pruebas
+    name: python:3.12-slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        pip install -q -r requirements.txt flask==3.1.0 requests==2.32.3 && python -m pytest -q
+
+  - id: imagen
+    name: gcr.io/cloud-builders/docker
+    args: [build, -t, $_IMAGEN, .]
+
+  - id: publicar
+    name: gcr.io/cloud-builders/docker
+    args: [push, $_IMAGEN]
+
+  - id: canario
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        humo () {  # $$1 = URL a probar, $$2 = URL base del servicio; token como rc-scheduler
+          for AUD in "$$1" "$$2"; do
+            TOKEN=$(gcloud auth print-identity-token --impersonate-service-account=rc-scheduler@${PROJECT_ID}.iam.gserviceaccount.com --audiences="$$AUD" 2>/dev/null || true)
+            for i in 1 2 3; do
+              CODE=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $$TOKEN" "$$1/salud")
+              echo "Prueba de humo $$1 (audiencia $$AUD): HTTP $$CODE"
+              [ "$$CODE" = "200" ] && return 0; sleep 5
+            done
+          done
+          echo "Prueba de humo FALLÓ en $$1"; return 1
+        }
+        for S in api alertas procesamiento; do
+          echo "=== $$S: revisión nueva sin tráfico"
+          gcloud run deploy $$S --image $_IMAGEN --region $_REGION --no-traffic --tag canario -q
+          URL=$(gcloud run services describe $$S --region $_REGION --format='value(status.url)')
+          CANARIO=$(echo "$$URL" | sed "s#https://#https://canario---#")
+          humo "$$CANARIO" "$$URL"
+          echo "=== $$S: 10 % del tráfico al canario"
+          gcloud run services update-traffic $$S --region $_REGION --to-tags canario=10 -q
+          sleep 20
+          humo "$$URL" "$$URL" || { echo "Reversión: el canario vuelve a 0 %"; gcloud run services update-traffic $$S --region $_REGION --to-tags canario=0 -q; exit 1; }
+          echo "=== $$S: 100 % del tráfico a la revisión nueva"
+          gcloud run services update-traffic $$S --region $_REGION --to-latest -q
+        done
+        gcloud run jobs update ingesta --image $_IMAGEN --region $_REGION -q
+        echo "Despliegue completo: $_IMAGEN"
+
+images: [$_IMAGEN]
+timeout: 1200s

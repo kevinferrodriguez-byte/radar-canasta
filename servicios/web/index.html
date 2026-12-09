@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radar Canasta · Precios de alimentos del día</title>
+<meta name="description" content="Radar Canasta: precios mayoristas de alimentos del boletín diario del DANE (SIPSA), comparados con un pronóstico, con alertas para hogares, tenderos y comerciantes. Proyecto académico UAO.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --uao:#ED1C24; --uao-osc:#B5121B; --uao-suave:#FDECEC;
+    --dane:#E30079; --dane-suave:#FCE6F2;
+    --tinta:#1D1D1B; --gris:#5F6368; --gris2:#8A8F98; --fondo:#FAF7F4; --borde:#ECE6E0; --blanco:#fff;
+    --sube:#D7191F; --sube-suave:#FDECEC; --baja:#1E8A5A; --baja-suave:#E7F5EE; --normal:#6B7280; --normal-suave:#F1F2F4;
+    --radio:16px; --sombra:0 1px 2px rgba(29,29,27,.06), 0 8px 24px rgba(29,29,27,.06);
+  }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--fondo); color:var(--tinta); font-size:15px; line-height:1.5; }
+  h1, h2, h3, .marca { font-family:Poppins, Inter, system-ui, sans-serif; }
+  a { color:var(--uao); }
+  img { display:block; max-width:100%; }
+  button, select, input { font:inherit; }
+  [hidden] { display:none !important; }
+  .contenedor { max-width:1180px; margin:0 auto; padding:0 24px; }
+  .num { font-variant-numeric:tabular-nums; }
+
+  /* ---------- Barra institucional ---------- */
+  .barra { background:var(--blanco); border-bottom:1px solid var(--borde); position:sticky; top:0; z-index:20; }
+  .barra .contenedor { display:flex; align-items:center; gap:18px; min-height:72px; }
+  .barra .uao { height:56px; width:auto; }
+  .marca { font-weight:800; font-size:22px; letter-spacing:-.3px; color:var(--tinta); text-decoration:none; display:flex; align-items:center; gap:10px; }
+  .marca .punto { width:12px; height:12px; border-radius:50%; background:var(--uao); box-shadow:0 0 0 5px var(--uao-suave); }
+  .marca span { color:var(--uao); }
+  .separador { width:1px; align-self:stretch; background:var(--borde); margin:14px 0; }
+  .barra .derecha { margin-left:auto; display:flex; align-items:center; gap:14px; }
+  .fuente { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--gris); }
+  .fuente img { height:34px; width:auto; }
+  .boton { display:inline-flex; align-items:center; gap:8px; border:0; border-radius:999px; padding:11px 20px; font-weight:600; cursor:pointer; text-decoration:none; transition:transform .12s, background .12s; }
+  .boton:active { transform:scale(.98); }
+  .primario { background:var(--uao); color:#fff; } .primario:hover { background:var(--uao-osc); }
+  .secundario { background:transparent; color:var(--tinta); border:1px solid var(--borde); } .secundario:hover { background:var(--fondo); }
+  .magenta { background:var(--dane); color:#fff; } .magenta:hover { filter:brightness(.92); }
+
+  /* ---------- Portada (antes de iniciar sesión) ---------- */
+  .heroe { position:relative; color:#fff; background:#2a1416 center/cover no-repeat; overflow:hidden; }
+  .heroe::before { content:""; position:absolute; inset:0; background:linear-gradient(100deg, rgba(20,8,10,.92) 0%, rgba(20,8,10,.78) 45%, rgba(20,8,10,.25) 100%); }
+  .heroe .contenedor { position:relative; display:grid; grid-template-columns:1.25fr .9fr; gap:40px; align-items:center; padding-top:64px; padding-bottom:72px; }
+  .etiqueta { display:inline-flex; align-items:center; gap:8px; font-size:12px; font-weight:600; letter-spacing:.8px; text-transform:uppercase; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.22); padding:6px 12px; border-radius:999px; }
+  .etiqueta i { width:8px; height:8px; border-radius:50%; background:#36d27f; box-shadow:0 0 0 4px rgba(54,210,127,.25); }
+  .heroe h1 { font-size:clamp(46px, 7vw, 84px); line-height:.98; margin:18px 0 18px; letter-spacing:-2px; font-weight:800; }
+  .heroe h1 span { color:#ff5a60; }
+  .heroe .lead { font-size:18px; max-width:620px; color:#F3E9E9; margin:0 0 20px; }
+  .claves { list-style:none; padding:0; margin:0 0 6px; display:grid; gap:10px; max-width:600px; }
+  .claves li { display:flex; gap:12px; align-items:flex-start; color:#F3E9E9; }
+  .claves b { color:#fff; }
+  .claves svg { flex:none; width:22px; height:22px; color:#ff8a8f; margin-top:2px; }
+  .tarjeta-login { background:var(--blanco); color:var(--tinta); border-radius:20px; padding:28px; box-shadow:0 20px 50px rgba(0,0,0,.35); }
+  .tarjeta-login h2 { margin:0 0 4px; font-size:22px; }
+  .tarjeta-login p { margin:0 0 18px; color:var(--gris); font-size:14px; }
+  .campo { margin-bottom:14px; }
+  .campo label { display:block; font-size:13px; font-weight:600; margin-bottom:6px; }
+  .campo input { width:100%; padding:12px 14px; border:1px solid var(--borde); border-radius:10px; background:#fff; }
+  .campo input:focus, select:focus, .buscador input:focus { outline:2px solid var(--uao); outline-offset:1px; border-color:transparent; }
+  #error { color:var(--uao); font-size:13px; min-height:18px; margin:0 0 10px; }
+  .tarjeta-login .boton { width:100%; justify-content:center; padding:13px; }
+  .tarjeta-login small { display:block; margin-top:14px; color:var(--gris2); font-size:12px; }
+
+  .seccion { padding:64px 0; }
+  .seccion h2.titulo { font-size:32px; margin:0 0 8px; letter-spacing:-.5px; }
+  .seccion p.sub { color:var(--gris); margin:0 0 30px; max-width:720px; font-size:16px; }
+  .personas { display:grid; grid-template-columns:repeat(4, 1fr); gap:18px; }
+  .persona { background:var(--blanco); border:1px solid var(--borde); border-radius:var(--radio); padding:22px; box-shadow:var(--sombra); }
+  .persona .icono { width:52px; height:52px; border-radius:14px; display:grid; place-items:center; margin-bottom:14px; }
+  .persona .icono svg { width:28px; height:28px; }
+  .persona h3 { margin:0 0 6px; font-size:17px; }
+  .persona p { margin:0 0 12px; color:var(--gris); font-size:14px; }
+  .persona .pregunta { font-size:13px; font-weight:600; color:var(--tinta); background:var(--fondo); border-radius:10px; padding:9px 11px; }
+  .i-rojo { background:var(--uao-suave); color:var(--uao); } .i-magenta { background:var(--dane-suave); color:var(--dane); }
+  .i-verde { background:var(--baja-suave); color:var(--baja); } .i-gris { background:var(--normal-suave); color:var(--tinta); }
+  .analistas { margin-top:18px; display:flex; align-items:center; gap:18px; background:var(--tinta); color:#fff; border-radius:var(--radio); padding:20px 24px; }
+  .analistas p { margin:0; flex:1; color:#d9d9d9; } .analistas b { color:#fff; }
+  .pasos { display:grid; grid-template-columns:repeat(3, 1fr); gap:18px; counter-reset:paso; }
+  .paso { position:relative; background:var(--blanco); border:1px solid var(--borde); border-radius:var(--radio); padding:22px 22px 22px 70px; }
+  .paso::before { counter-increment:paso; content:counter(paso); position:absolute; left:20px; top:20px; width:34px; height:34px; border-radius:50%; background:var(--uao); color:#fff; display:grid; place-items:center; font-weight:700; font-family:Poppins, sans-serif; }
+  .paso:nth-child(2)::before { background:var(--dane); } .paso:nth-child(3)::before { background:var(--tinta); }
+  .paso h3 { margin:0 0 4px; font-size:16px; } .paso p { margin:0; color:var(--gris); font-size:14px; }
+
+  /* ---------- Aplicación ---------- */
+  .controles { background:var(--blanco); border-bottom:1px solid var(--borde); position:sticky; top:72px; z-index:15; }
+  .controles .contenedor { display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding-top:10px; padding-bottom:10px; }
+  .pestanas { display:flex; gap:4px; background:var(--fondo); border-radius:999px; padding:4px; }
+  .pestana { border:0; background:transparent; padding:9px 16px; border-radius:999px; font-weight:600; color:var(--gris); cursor:pointer; display:flex; gap:8px; align-items:center; }
+  .pestana.activa { background:var(--blanco); color:var(--tinta); box-shadow:0 1px 3px rgba(0,0,0,.1); }
+  .pestana .cuenta { background:var(--uao); color:#fff; font-size:11px; border-radius:999px; padding:1px 7px; }
+  .preferencias { margin-left:auto; display:flex; gap:10px; align-items:center; }
+  .selector { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--gris); }
+  .selector select { padding:9px 12px; border:1px solid var(--borde); border-radius:10px; background:#fff; color:var(--tinta); font-weight:600; }
+  .unidad { display:flex; border:1px solid var(--borde); border-radius:10px; overflow:hidden; }
+  .unidad button { border:0; background:#fff; padding:8px 12px; cursor:pointer; font-weight:600; color:var(--gris); }
+  .unidad button.activa { background:var(--tinta); color:#fff; }
+
+  .app { padding:28px 0 56px; }
+  .encabezado-vista { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:20px; flex-wrap:wrap; }
+  .encabezado-vista h2 { margin:0; font-size:28px; letter-spacing:-.4px; }
+  .encabezado-vista p { margin:4px 0 0; color:var(--gris); }
+  .aviso-mayorista { display:flex; gap:10px; align-items:flex-start; background:var(--dane-suave); color:#7a0042; border-radius:12px; padding:10px 14px; font-size:13px; max-width:470px; }
+  .aviso-mayorista svg { flex:none; width:18px; height:18px; margin-top:1px; }
+
+  .kpis { display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; margin-bottom:22px; }
+  .kpi { display:flex; flex-direction:column; justify-content:flex-start; font:inherit; color:inherit; background:var(--blanco); border:1px solid var(--borde); border-radius:var(--radio); padding:18px; box-shadow:var(--sombra); cursor:pointer; text-align:left; border-top:4px solid var(--normal); }
+  .kpi.rojo { border-top-color:var(--sube); } .kpi.verde { border-top-color:var(--baja); } .kpi.kpi-dane { border-top-color:var(--dane); }
+  .kpi small { color:var(--gris); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.5px; }
+  .kpi .valor { font-family:Poppins, sans-serif; font-size:32px; font-weight:700; line-height:1.1; margin:6px 0 2px; }
+  .kpi.rojo .valor { color:var(--sube); } .kpi.verde .valor { color:var(--baja); }
+  .kpi p { margin:0; color:var(--gris); font-size:13px; }
+
+  .tarjeta { background:var(--blanco); border:1px solid var(--borde); border-radius:var(--radio); padding:22px; box-shadow:var(--sombra); margin-bottom:22px; }
+  .tarjeta h3 { margin:0 0 4px; font-size:18px; }
+  .tarjeta .nota { color:var(--gris); font-size:13px; margin:0 0 14px; }
+  .dos { display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+  .movimientos { list-style:none; margin:0; padding:0; }
+  .movimientos li { display:grid; grid-template-columns:34px 1fr auto; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--borde); cursor:pointer; }
+  .movimientos li:last-child { border-bottom:0; }
+  .movimientos .emoji { font-size:22px; text-align:center; }
+  .movimientos .nombre { font-weight:600; } .movimientos .detalle { color:var(--gris); font-size:12px; }
+  .movimientos .cifra { text-align:right; font-weight:700; } .movimientos .cifra small { display:block; font-weight:500; color:var(--gris); font-size:12px; }
+
+  .herramientas { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+  .buscador { flex:1; min-width:220px; position:relative; }
+  .buscador input { width:100%; padding:11px 14px 11px 40px; border:1px solid var(--borde); border-radius:10px; background:#fff; }
+  .buscador svg { position:absolute; left:13px; top:50%; transform:translateY(-50%); width:18px; height:18px; color:var(--gris2); }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { border:1px solid var(--borde); background:#fff; border-radius:999px; padding:8px 13px; font-size:13px; font-weight:600; cursor:pointer; color:var(--gris); }
+  .chip.activa { background:var(--tinta); border-color:var(--tinta); color:#fff; }
+
+  table.precios { width:100%; border-collapse:collapse; }
+  .precios th { text-align:left; font-size:12px; text-transform:uppercase; letter-spacing:.5px; color:var(--gris); font-weight:600; padding:10px 12px; border-bottom:2px solid var(--borde); white-space:nowrap; }
+  .precios th.d, .precios td.d { text-align:right; }
+  .precios td { padding:12px; border-bottom:1px solid var(--borde); vertical-align:middle; }
+  .precios tr.fila { cursor:pointer; } .precios tr.fila:hover td { background:#FCFAF8; }
+  .precios .prod { display:flex; align-items:center; gap:10px; font-weight:600; }
+  .precios .prod .emoji { font-size:20px; width:26px; text-align:center; }
+  .precios .grande { font-weight:700; font-size:16px; }
+  .precios .menor { display:block; color:var(--gris); font-size:12px; font-weight:500; }
+  .sube-txt { color:var(--sube); } .baja-txt { color:var(--baja); } .gris-txt { color:var(--gris2); }
+  .estado { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:4px 10px; font-size:12px; font-weight:700; white-space:nowrap; }
+  .estado.alza { background:var(--sube-suave); color:var(--sube); } .estado.baja { background:var(--baja-suave); color:var(--baja); }
+  .estado.normal { background:var(--normal-suave); color:var(--normal); } .estado.sin { background:#fff; color:var(--gris2); border:1px dashed var(--borde); }
+  .iva { font-size:10px; font-weight:700; background:var(--dane-suave); color:var(--dane); border-radius:6px; padding:2px 6px; text-transform:uppercase; letter-spacing:.4px; }
+  .sost { font-size:10px; font-weight:700; background:var(--tinta); color:#fff; border-radius:6px; padding:2px 6px; text-transform:uppercase; letter-spacing:.4px; }
+  tr.detalle td { background:#FCFAF8; padding:0 12px 14px; }
+  .mercados { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px; padding-top:12px; }
+  .mercado { background:#fff; border:1px solid var(--borde); border-radius:12px; padding:10px 12px; font-size:13px; }
+  .mercado b { display:block; } .mercado .fila2 { display:flex; justify-content:space-between; gap:10px; color:var(--gris); white-space:nowrap; }
+  .enlace { background:none; border:0; color:var(--uao); font-weight:600; cursor:pointer; padding:0; text-decoration:underline; }
+  .vacio { padding:28px; text-align:center; color:var(--gris); }
+
+  .alertas-grid { display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+  .alerta { border:1px solid var(--borde); border-radius:14px; padding:16px; margin-bottom:12px; background:#fff; cursor:pointer; }
+  .alerta.alza { border-left:5px solid var(--sube); } .alerta.baja { border-left:5px solid var(--baja); }
+  .alerta .cabeza { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
+  .alerta h4 { margin:0; font-size:16px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .alerta .pct { font-family:Poppins, sans-serif; font-weight:700; font-size:20px; }
+  .alerta .pesos { margin:8px 0; display:flex; gap:16px; flex-wrap:wrap; font-size:13px; color:var(--gris); }
+  .alerta .pesos b { color:var(--tinta); font-size:15px; }
+  .alerta .ciudades { font-size:12px; color:var(--gris); }
+  .consejo { margin-top:10px; font-size:13px; background:var(--fondo); border-radius:10px; padding:8px 10px; }
+
+  .filtros { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; }
+  .filtros label { font-size:13px; color:var(--gris); font-weight:600; display:block; margin-bottom:6px; }
+  .filtros select { width:100%; padding:11px 12px; border:1px solid var(--borde); border-radius:10px; background:#fff; }
+  .meses { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin-bottom:16px; }
+  .mes { border:1px solid var(--borde); border-radius:14px; padding:14px; border-top:4px solid var(--dane); }
+  .mes small { color:var(--gris); font-weight:600; text-transform:capitalize; }
+  .mes .valor { font-family:Poppins, sans-serif; font-weight:700; font-size:24px; }
+  .mes p { margin:0; color:var(--gris); font-size:12px; }
+  .grafica-caja { position:relative; height:340px; }
+  .explica { display:flex; gap:10px; background:var(--fondo); border-radius:12px; padding:12px 14px; font-size:13px; color:var(--gris); margin-top:14px; }
+
+  /* ---------- Pie ---------- */
+  footer { background:var(--tinta); color:#cfcfcf; }
+  .campus { height:180px; background:#333 center 60%/cover no-repeat; position:relative; }
+  .campus::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(29,29,27,.15), rgba(29,29,27,1)); }
+  footer .contenedor { display:grid; grid-template-columns:1.4fr 1fr; gap:30px; padding-top:10px; padding-bottom:36px; position:relative; }
+  footer h4 { color:#fff; margin:0 0 8px; font-family:Poppins, sans-serif; }
+  footer p { margin:0 0 8px; font-size:13px; }
+  .logos-pie { display:flex; gap:14px; align-items:center; margin-bottom:14px; }
+  .logos-pie .logo { background:#fff; border-radius:12px; padding:8px 12px; }
+  .logos-pie img { height:52px; width:auto; }
+  footer a { color:#ff8a8f; }
+
+  @media (max-width:980px) {
+    .heroe .contenedor { grid-template-columns:1fr; padding-top:40px; }
+    .personas { grid-template-columns:1fr 1fr; } .kpis { grid-template-columns:1fr 1fr; }
+    .dos, .alertas-grid, footer .contenedor { grid-template-columns:1fr; }
+    .preferencias { margin-left:0; width:100%; }
+  }
+  @media (max-width:640px) {
+    .contenedor { padding:0 16px; }
+    .barra .uao { height:40px; } .fuente, .separador { display:none; } .marca { font-size:19px; } #salir { padding:8px 12px; font-size:13px; }
+    .personas, .pasos, .meses, .filtros { grid-template-columns:1fr; }
+    .pestana { padding:8px 11px; font-size:14px; }
+    .precios .col-esp, .precios .col-ant { display:none; }
+    .analistas { flex-direction:column; align-items:flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Barra institucional: siempre visible -->
+<header class="barra">
+  <div class="contenedor">
+    <img class="uao" src="__IMG_UAO__" alt="Universidad Autónoma de Occidente">
+    <div class="separador"></div>
+    <a class="marca" href="#" aria-label="Radar Canasta, inicio"><i class="punto"></i>Radar <span>Canasta</span></a>
+    <div class="derecha">
+      <div class="fuente"><span>Datos del</span><img src="__IMG_DANE__" alt="DANE"></div>
+      <button class="boton secundario" id="salir" hidden>Cerrar sesión</button>
+    </div>
+  </div>
+</header>
+
+<!-- ================= PORTADA ================= -->
+<div id="portada">
+  <section class="heroe" style="background-image:url('__IMG_CANASTA__')">
+    <div class="contenedor">
+      <div>
+        <span class="etiqueta"><i></i>Boletín diario del DANE · actualizado cada día hábil</span>
+        <h1>Radar <span>Canasta</span></h1>
+        <p class="lead">Consulte cada día el precio mayorista de 36 alimentos de la canasta familiar en las principales centrales de abastos de Colombia, y sepa si está <b>más caro o más barato de lo esperado</b>, en pesos por kilo o por libra.</p>
+        <ul class="claves">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/></svg><span><b>Qué hace:</b> lee el boletín SIPSA del DANE en cuanto se publica y compara cada precio con el pronóstico de un modelo de inteligencia artificial entrenado con 14 años de historia.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/></svg><span><b>Para qué sirve:</b> anticipar subidas y bajadas de precio para decidir qué y cuándo comprar, cuánto surtir y a qué precio vender.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span><b>Para quién:</b> hogares, tenderos, supermercados, restaurantes y analistas de precios.</span></li>
+        </ul>
+      </div>
+      <section class="tarjeta-login" id="login" aria-labelledby="t-login">
+        <h2 id="t-login">Ingresar</h2>
+        <p>Use la cuenta que le asignó el equipo del proyecto.</p>
+        <div class="campo"><label for="correo">Correo</label><input id="correo" type="email" autocomplete="username" placeholder="nombre@correo.com"></div>
+        <div class="campo"><label for="clave">Contraseña</label><input id="clave" type="password" autocomplete="current-password"></div>
+        <p id="error" role="alert"></p>
+        <button class="boton primario" id="entrar">Ver los precios de hoy
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <small>Acceso protegido con Firebase Authentication. Los precios son mayoristas (central de abastos); en la tienda el precio final es mayor.</small>
+      </section>
+    </div>
+  </section>
+
+  <section class="seccion">
+    <div class="contenedor">
+      <h2 class="titulo">¿Para quién es Radar Canasta?</h2>
+      <p class="sub">Cada perfil hace una pregunta distinta todos los días. El Radar responde con el precio en pesos, el cambio desde el boletín anterior y si está dentro de lo esperado.</p>
+      <div class="personas">
+        <article class="persona">
+          <div class="icono i-rojo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></div>
+          <h3>Hogares</h3>
+          <p>Planear el mercado de la semana y cambiar a productos que estén bajando.</p>
+          <div class="pregunta">«¿Qué está caro hoy en mi ciudad y qué conviene reemplazar?»</div>
+        </article>
+        <article class="persona">
+          <div class="icono i-magenta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18l-1.5-5h-15z"/><path d="M3 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3"/><path d="M5 12v9h14v-9"/><path d="M10 21v-5h4v5"/></svg></div>
+          <h3>Tenderos y fruvers</h3>
+          <p>Decidir cuánto surtir y ajustar precios de venta antes de que el proveedor los suba.</p>
+          <div class="pregunta">«¿Qué subió desde el último boletín y cuánto en pesos?»</div>
+        </article>
+        <article class="persona">
+          <div class="icono i-verde"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/></svg></div>
+          <h3>Supermercados y comerciantes</h3>
+          <p>Negociar con proveedores, planear compras y promociones con productos que bajan.</p>
+          <div class="pregunta">«¿Qué productos llevan varios boletines fuera de lo normal?»</div>
+        </article>
+        <article class="persona">
+          <div class="icono i-gris"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13.9A4 4 0 0 1 7 6a5 5 0 0 1 10 0 4 4 0 0 1 1 7.9V20H6z"/><path d="M6 17h12"/></svg></div>
+          <h3>Restaurantes y comedores</h3>
+          <p>Costear el menú y anticipar el precio de los ingredientes de los próximos tres meses.</p>
+          <div class="pregunta">«¿Cuánto costará el kilo el próximo mes?»</div>
+        </article>
+      </div>
+      <div class="analistas">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#ff8a8f" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="5"/><rect x="12" y="8" width="3" height="9"/><rect x="17" y="5" width="3" height="12"/></svg>
+        <p><b>Analistas, periodistas y entidades públicas:</b> el tablero analítico en Looker Studio compara 14 años de precios de los productos de la propuesta de IVA frente a un grupo de control y lista todas las alertas por mercado.</p>
+        <a class="boton magenta" href="https://lookerstudio.google.com/reporting/e48174c9-ae31-4f7a-a8db-a0dbe240e63b" target="_blank" rel="noopener">Abrir el tablero ↗</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion" style="padding-top:0">
+    <div class="contenedor">
+      <h2 class="titulo">Cómo funciona</h2>
+      <p class="sub">Todo ocurre de forma automática en Google Cloud, cada día hábil, unos minutos después de que el DANE publica.</p>
+      <div class="pasos">
+        <div class="paso"><h3>El DANE publica</h3><p>El boletín diario del SIPSA trae los precios mayoristas de alimentos en 11 a 16 centrales de abastos del país.</p></div>
+        <div class="paso"><h3>El Radar compara</h3><p>Cada precio se compara con el rango esperado del mes, calculado por un modelo de pronóstico por producto y mercado.</p></div>
+        <div class="paso"><h3>Usted decide</h3><p>Consulte aquí los precios en pesos, reciba el resumen en Telegram o explore el tablero analítico.</p></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ================= APLICACIÓN ================= -->
+<div id="app" hidden>
+  <nav class="controles" aria-label="Secciones">
+    <div class="contenedor">
+      <div class="pestanas" role="tablist">
+        <button class="pestana activa" data-vista="hoy" role="tab">Precios de hoy</button>
+        <button class="pestana" data-vista="alertas" role="tab">Alertas <span class="cuenta" id="n-alertas">0</span></button>
+        <button class="pestana" data-vista="pronostico" role="tab">Pronóstico</button>
+      </div>
+      <div class="preferencias">
+        <label class="selector">📍 Mi ciudad <select id="ciudad-global"></select></label>
+        <div class="unidad" role="group" aria-label="Unidad de precio">
+          <button data-unidad="kg" class="activa">$/kilo</button><button data-unidad="lb">$/libra</button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="contenedor app">
+    <!-- Vista: precios de hoy -->
+    <section id="vista-hoy">
+      <div class="encabezado-vista">
+        <div><h2 id="titulo-hoy">Precios de hoy</h2><p id="sub-hoy">Cargando el último boletín…</p></div>
+        <div class="aviso-mayorista"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          <span>Son precios <b>mayoristas</b> de central de abastos. Úselos para comparar y anticipar: en la tienda el precio final incluye transporte y margen.</span></div>
+      </div>
+      <div class="kpis">
+        <button class="kpi rojo" data-filtro="alza"><small>Más caros de lo esperado</small><div class="valor num" id="k-alza">–</div><p>productos por encima del rango del modelo</p></button>
+        <button class="kpi verde" data-filtro="baja"><small>Más baratos de lo esperado</small><div class="valor num" id="k-baja">–</div><p>productos por debajo del rango</p></button>
+        <button class="kpi" data-filtro="normal"><small>Dentro de lo normal</small><div class="valor num" id="k-normal">–</div><p>productos en el rango esperado</p></button>
+        <button class="kpi kpi-dane" data-filtro="todos"><small>Productos con precio hoy</small><div class="valor num" id="k-total">–</div><p id="k-mercados">en las centrales que reportaron</p></button>
+      </div>
+      <div class="dos">
+        <div class="tarjeta"><h3>📈 Subieron desde el boletín anterior</h3><p class="nota" id="nota-subieron">Cambio del precio por kilo en los mismos mercados.</p><ul class="movimientos" id="subieron"></ul></div>
+        <div class="tarjeta"><h3>📉 Bajaron desde el boletín anterior</h3><p class="nota">Buenas oportunidades de compra.</p><ul class="movimientos" id="bajaron"></ul></div>
+      </div>
+      <div class="tarjeta">
+        <h3>Todos los productos</h3>
+        <p class="nota">Toque un producto para ver el precio en cada central de abastos y su pronóstico.</p>
+        <div class="herramientas">
+          <div class="buscador"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="buscar" type="search" placeholder="Buscar un producto: papa, tomate, aguacate…" aria-label="Buscar producto"></div>
+          <div class="chips" id="chips">
+            <button class="chip activa" data-filtro="todos">Todos</button>
+            <button class="chip" data-filtro="alza">Más caros</button>
+            <button class="chip" data-filtro="baja">Más baratos</button>
+            <button class="chip" data-filtro="iva">Propuesta IVA</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto"><table class="precios">
+          <thead><tr><th>Producto</th><th class="d" id="th-precio">Precio hoy ($/kg)</th><th class="d col-ant">Vs. boletín anterior</th><th class="d col-esp">Esperado este mes</th><th>Estado</th></tr></thead>
+          <tbody id="tabla"></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- Vista: alertas -->
+    <section id="vista-alertas" hidden>
+      <div class="encabezado-vista">
+        <div><h2 id="titulo-alertas">Alertas sostenidas</h2><p>Productos que llevan al menos 3 de sus últimos 5 boletines fuera del rango esperado, en dos o más mercados. Es la misma alerta que llega al grupo de Telegram.</p></div>
+      </div>
+      <div class="alertas-grid">
+        <div><h3 class="sube-txt" style="margin:0 0 12px">▲ Subiendo más de lo esperado</h3><div id="alzas"></div></div>
+        <div><h3 class="baja-txt" style="margin:0 0 12px">▼ Bajando más de lo esperado</h3><div id="bajas"></div></div>
+      </div>
+    </section>
+
+    <!-- Vista: pronóstico -->
+    <section id="vista-pronostico" hidden>
+      <div class="encabezado-vista">
+        <div><h2>Pronóstico de los próximos 3 meses</h2><p>Precio mayorista promedio esperado y su rango, según el modelo ARIMA_PLUS de BigQuery ML.</p></div>
+      </div>
+      <div class="tarjeta">
+        <div class="filtros">
+          <div><label for="producto">Producto</label><select id="producto"></select></div>
+          <div><label for="ciudad">Ciudad</label><select id="ciudad"></select></div>
+        </div>
+        <div class="meses" id="meses"></div>
+        <div class="grafica-caja"><canvas id="grafica"></canvas></div>
+        <div class="explica"><span>ℹ️</span><span>La línea oscura es el promedio mensual real; la línea punteada es el pronóstico y la franja rosada el rango esperado. El histórico mensual del DANE llega a octubre de 2026; el reentrenamiento del día 2 de cada mes agrega los meses nuevos a partir de los boletines diarios. <span id="origen"></span></span></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer>
+  <div class="campus" style="background-image:url('__IMG_CAMPUS__')"></div>
+  <div class="contenedor">
+    <div>
+      <div class="logos-pie">
+        <div class="logo"><img src="__IMG_UAO__" alt="Universidad Autónoma de Occidente"></div>
+        <div class="logo"><img src="__IMG_DANE__" alt="DANE"></div>
+      </div>
+      <h4>Proyecto académico · Universidad Autónoma de Occidente</h4>
+      <p>Maestría en Inteligencia Artificial y Ciencia de Datos · Computación en la Nube · Grupo 7: Angie Tatiana Rodríguez Duque y Kevin Fernando Rodríguez Duque. Cali, 2026.</p>
+    </div>
+    <div>
+      <h4>Fuente de los datos</h4>
+      <p>DANE, Sistema de Información de Precios y Abastecimiento del Sector Agropecuario (SIPSA): boletín diario de precios mayoristas y series históricas 2013–2026. Radar Canasta no es un producto oficial del DANE.</p>
+      <p><a href="https://www.dane.gov.co/index.php/estadisticas-por-tema/agropecuario/sistema-de-informacion-de-precios-sipsa" target="_blank" rel="noopener">Ir al SIPSA del DANE ↗</a></p>
+    </div>
+  </div>
+</footer>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const auth = getAuth(initializeApp({ apiKey: "__FIREBASE_API_KEY__", authDomain: "__PROYECTO__.firebaseapp.com", projectId: "__PROYECTO__" }));
+const $ = (id) => document.getElementById(id);
+const $$ = (sel) => [...document.querySelectorAll(sel)];
+const estado = { precios: [], alertas: [], fecha: null, catalogo: [], ciudad: "", unidad: "kg", filtro: "todos", busqueda: "", abierto: null, grafica: null, iniciado: false };
+
+// ---------- utilidades ----------
+const guardar = (k, v) => { try { localStorage.setItem("radar_" + k, v); } catch (e) {} };
+const leer = (k) => { try { return localStorage.getItem("radar_" + k); } catch (e) { return null; } };
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const factor = () => (estado.unidad === "lb" ? 0.5 : 1);            // libra colombiana = 500 g
+const unidadTxt = () => (estado.unidad === "lb" ? "libra" : "kilo");
+const pesos = (n) => (n == null || isNaN(n) ? "–" : "$" + Math.round(n * factor()).toLocaleString("es-CO"));
+const pesosCambio = (n) => { if (n == null || isNaN(n)) return "–"; const r = Math.round(n * factor()); return (r > 0 ? "+" : r < 0 ? "−" : "") + "$" + Math.abs(r).toLocaleString("es-CO"); };
+const pct = (n) => { if (n == null || isNaN(n)) return ""; const r = Math.round(n); return r === 0 ? "≈0 %" : (r > 0 ? "+" : "−") + Math.abs(r).toLocaleString("es-CO") + " %"; };
+const prom = (xs) => { const v = xs.filter((x) => x != null && !isNaN(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const fechaLarga = (iso) => { if (!iso) return ""; const [a, m, d] = iso.slice(0, 10).split("-").map(Number); const f = new Date(a, m - 1, d); return `${DIAS[f.getDay()]} ${d} de ${MESES[m - 1]} de ${a}`; };
+const fechaMini = (iso) => { const [, m, d] = iso.slice(0, 10).split("-").map(Number); return `${d} ${MESES[m - 1].slice(0, 3)}`; };
+const fechaCorta = (iso) => { if (!iso) return ""; const [, m, d] = iso.slice(0, 10).split("-").map(Number); return `${d} de ${MESES[m - 1]}`; };
+
+const EMOJI = [["aguacate", "🥑"], ["tomate de árbol", "🍅"], ["tomate", "🍅"], ["papa", "🥔"], ["yuca", "🍠"], ["cebolla", "🧅"], ["ajo", "🧄"], ["zanahoria", "🥕"], ["banano", "🍌"], ["plátano", "🍌"],
+  ["limón", "🍋"], ["naranja", "🍊"], ["mandarina", "🍊"], ["mango", "🥭"], ["piña", "🍍"], ["fresa", "🍓"], ["mora", "🫐"], ["uva", "🍇"], ["manzana", "🍎"], ["pera", "🍐"], ["papaya", "🍈"], ["maracuyá", "🍈"],
+  ["lulo", "🍈"], ["guayaba", "🍈"], ["granadilla", "🍈"], ["lechuga", "🥬"], ["repollo", "🥬"], ["brócoli", "🥦"], ["pepino", "🥒"], ["habichuela", "🫛"], ["arveja", "🫛"], ["fríjol", "🫘"], ["frijol", "🫘"],
+  ["chócolo", "🌽"], ["maíz", "🌽"], ["pimentón", "🫑"], ["ahuyama", "🎃"], ["arracacha", "🥕"], ["remolacha", "🟣"], ["huevo", "🥚"], ["arroz", "🍚"], ["coco", "🥥"], ["melón", "🍈"], ["patilla", "🍉"]];
+const emoji = (p) => { const n = p.toLowerCase(); return (EMOJI.find(([k]) => n.includes(k)) || [0, "🧺"])[1]; };
+
+async function api(ruta) {
+  const token = await auth.currentUser.getIdToken();
+  const r = await fetch(ruta, { headers: { Authorization: "Bearer " + token } });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Error " + r.status);
+  return { datos: await r.json(), origen: r.headers.get("X-Origen-Datos") };
+}
+
+// ---------- agregación por producto (en la ciudad elegida) ----------
+function filasCiudad() { return estado.precios.filter((r) => !estado.ciudad || r.ciudad === estado.ciudad); }
+
+function resumenProductos() {
+  const grupos = new Map();
+  for (const r of filasCiudad()) { if (!grupos.has(r.producto)) grupos.set(r.producto, []); grupos.get(r.producto).push(r); }
+  return [...grupos.entries()].map(([producto, rs]) => {
+    const conPron = rs.filter((r) => r.precio_esperado != null);
+    const alza = rs.filter((r) => r.estado === "alza atípica").length, baja = rs.filter((r) => r.estado === "baja atípica").length;
+    const normal = rs.filter((r) => r.estado === "normal").length;
+    let est = "sin";
+    if (conPron.length) est = alza > baja && alza >= normal ? "alza" : baja > alza && baja >= normal ? "baja" : "normal";
+    const conAnt = rs.filter((r) => r.cambio_pesos != null);
+    return {
+      producto, grupo_iva: rs[0].grupo_iva, mercados: rs, est,
+      precio: prom(rs.map((r) => r.precio_kg)), min: Math.min(...rs.map((r) => r.precio_kg)), max: Math.max(...rs.map((r) => r.precio_kg)),
+      cambio: conAnt.length ? prom(conAnt.map((r) => r.cambio_pesos)) : null, cambio_pct: conAnt.length ? prom(conAnt.map((r) => r.cambio_pct)) : null,
+      esperado: prom(conPron.map((r) => r.precio_esperado)), dif: prom(conPron.map((r) => r.diferencia_pesos)), dif_pct: prom(conPron.map((r) => r.diferencia_pct)),
+      sostenida: rs.some((r) => r.alerta_sostenida && r.alerta_sostenida !== "sin alerta sostenida"),
+    };
+  }).sort((a, b) => a.producto.localeCompare(b.producto, "es"));
+}
+
+const ESTADOS = { alza: ["alza", "▲ Más caro de lo esperado"], baja: ["baja", "▼ Más barato de lo esperado"], normal: ["normal", "● Normal"], sin: ["sin", "Sin pronóstico"] };
+
+// ---------- vista: precios de hoy ----------
+function pintarHoy() {
+  const prods = resumenProductos();
+  const mercados = new Set(filasCiudad().map((r) => r.mercado));
+  $("titulo-hoy").textContent = "Precios de hoy · " + (estado.ciudad || "todo el país");
+  $("sub-hoy").textContent = estado.fecha ? `Boletín SIPSA del ${fechaLarga(estado.fecha)} · ${mercados.size} ${mercados.size === 1 ? "central de abastos" : "centrales de abastos"} · precio por ${unidadTxt()}` : "Sin boletín disponible";
+  $("k-alza").textContent = prods.filter((p) => p.est === "alza").length;
+  $("k-baja").textContent = prods.filter((p) => p.est === "baja").length;
+  $("k-normal").textContent = prods.filter((p) => p.est === "normal").length;
+  $("k-total").textContent = prods.length;
+  $("k-mercados").textContent = `en ${mercados.size} ${mercados.size === 1 ? "central" : "centrales"} de abastos`;
+  $("th-precio").textContent = `Precio hoy ($/${estado.unidad})`;
+
+  const conCambio = prods.filter((p) => p.cambio != null && Math.round(p.cambio) !== 0);
+  const ant = estado.precios.find((r) => r.fecha_anterior)?.fecha_anterior;
+  $("nota-subieron").textContent = `Cambio del precio por ${unidadTxt()} frente al boletín anterior de cada mercado${ant ? " (" + fechaCorta(ant) + ")" : ""}.`;
+  const mov = (lista, id, vacio) => {
+    $(id).innerHTML = lista.length ? lista.map((p) => `
+      <li data-producto="${esc(p.producto)}"><span class="emoji">${emoji(p.producto)}</span>
+        <div><div class="nombre">${esc(p.producto)}</div><div class="detalle">Hoy ${pesos(p.precio)} por ${unidadTxt()}</div></div>
+        <div class="cifra num ${p.cambio > 0 ? "sube-txt" : "baja-txt"}">${pesosCambio(p.cambio)}<small>${pct(p.cambio_pct)}</small></div></li>`).join("")
+      : `<li class="vacio" style="display:block">${vacio}</li>`;
+  };
+  mov(conCambio.filter((p) => p.cambio > 0).sort((a, b) => b.cambio - a.cambio).slice(0, 5), "subieron", "Ningún producto subió frente al boletín anterior.");
+  mov(conCambio.filter((p) => p.cambio < 0).sort((a, b) => a.cambio - b.cambio).slice(0, 5), "bajaron", "Ningún producto bajó frente al boletín anterior.");
+  pintarTabla(prods);
+}
+
+function pintarTabla(prods = resumenProductos()) {
+  const q = estado.busqueda.trim().toLowerCase();
+  const f = estado.filtro;
+  const vis = prods.filter((p) => (!q || p.producto.toLowerCase().includes(q))
+    && (f === "todos" || (f === "iva" ? p.grupo_iva === "propuesta" : p.est === f)));
+  $$("#chips .chip").forEach((c) => c.classList.toggle("activa", c.dataset.filtro === f));
+  if (!vis.length) { $("tabla").innerHTML = `<tr><td colspan="5" class="vacio">No hay productos con ese filtro${estado.ciudad ? " en " + esc(estado.ciudad) : ""}.</td></tr>`; return; }
+  $("tabla").innerHTML = vis.map((p) => {
+    const [cls, txt] = ESTADOS[p.est];
+    const rango = p.mercados.length > 1 ? `<span class="menor">${pesos(p.min)} – ${pesos(p.max)} en ${p.mercados.length} mercados</span>` : `<span class="menor">${esc(p.mercados[0].mercado)}</span>`;
+    const fila = `<tr class="fila" data-producto="${esc(p.producto)}">
+      <td><div class="prod"><span class="emoji">${emoji(p.producto)}</span><div>${esc(p.producto)}
+        ${p.grupo_iva === "propuesta" ? ' <span class="iva">IVA</span>' : ""}${p.sostenida ? ' <span class="sost">Alerta</span>' : ""}</div></div></td>
+      <td class="d num"><span class="grande">${pesos(p.precio)}</span>${rango}</td>
+      <td class="d num col-ant ${p.cambio > 0 ? "sube-txt" : p.cambio < 0 ? "baja-txt" : "gris-txt"}">${p.cambio == null ? '<span class="gris-txt">sin dato</span>' : `<b>${pesosCambio(p.cambio)}</b><span class="menor">${pct(p.cambio_pct)}</span>`}</td>
+      <td class="d num col-esp">${p.esperado == null ? '<span class="gris-txt">–</span>' : `${pesos(p.esperado)}<span class="menor ${p.dif > 0 ? "sube-txt" : "baja-txt"}">hoy ${pesosCambio(p.dif)} (${pct(p.dif_pct)})</span>`}</td>
+      <td><span class="estado ${cls}">${txt}</span></td></tr>`;
+    if (estado.abierto !== p.producto) return fila;
+    const mercados = p.mercados.slice().sort((a, b) => b.precio_kg - a.precio_kg).map((r) => `
+      <div class="mercado"><b>${esc(r.mercado)}</b>
+        <div class="fila2"><span>Hoy</span><span class="num"><b style="display:inline">${pesos(r.precio_kg)}</b></span></div>
+        <div class="fila2"><span>Anterior${r.fecha_anterior ? " · " + fechaMini(r.fecha_anterior) : ""}</span><span class="num ${r.cambio_pesos > 0 ? "sube-txt" : r.cambio_pesos < 0 ? "baja-txt" : ""}">${r.precio_anterior == null ? "–" : pesos(r.precio_anterior) + " (" + pesosCambio(r.cambio_pesos) + ")"}</span></div>
+        <div class="fila2"><span>Rango esperado</span><span class="num">${r.minimo_esperado == null ? "sin pronóstico" : pesos(r.minimo_esperado) + " – " + pesos(r.maximo_esperado)}</span></div></div>`).join("");
+    return fila + `<tr class="detalle"><td colspan="5"><div class="mercados">${mercados}</div>
+      <p style="margin:12px 0 0"><button class="enlace" data-pronostico="${esc(p.producto)}">Ver el pronóstico de ${esc(p.producto.toLowerCase())} para los próximos 3 meses →</button></p></td></tr>`;
+  }).join("");
+}
+
+// ---------- vista: alertas ----------
+const CONSEJO = {
+  "alza sostenida": "💡 Tenderos: surtan lo justo y revisen el precio de venta. Hogares: consideren un sustituto esta semana.",
+  "baja sostenida": "💡 Buen momento para comprar o promocionar: el precio está por debajo de lo esperado.",
+};
+function pintarAlertas() {
+  $("titulo-alertas").textContent = "Alertas sostenidas · boletín del " + fechaLarga(estado.fecha);
+  $("n-alertas").textContent = estado.alertas.length;
+  for (const [id, tipo, cls] of [["alzas", "alza sostenida", "alza"], ["bajas", "baja sostenida", "baja"]]) {
+    const items = estado.alertas.filter((a) => a.alerta === tipo);
+    $(id).innerHTML = items.length ? items.map((a) => {
+      const rs = estado.precios.filter((r) => r.producto === a.producto && r.alerta_sostenida === tipo);
+      const hoy = prom(rs.map((r) => r.precio_kg)), esp = prom(rs.map((r) => r.precio_esperado));
+      return `<article class="alerta ${cls}" data-producto="${esc(a.producto)}">
+        <div class="cabeza"><h4>${emoji(a.producto)} ${esc(a.producto)}${a.grupo_iva === "propuesta" ? ' <span class="iva">Propuesta IVA</span>' : ""}</h4>
+          <span class="pct num ${cls === "alza" ? "sube-txt" : "baja-txt"}" title="Desviación promedio frente al precio esperado en los últimos boletines">${pct(a.desviacion_pct)}<small style="display:block;font-size:11px;font-weight:500;color:var(--gris);text-align:right">vs. esperado</small></span></div>
+        ${hoy != null ? `<div class="pesos num"><span>Hoy <b>${pesos(hoy)}</b> /${estado.unidad}</span><span>Esperado <b>${pesos(esp)}</b></span><span>Diferencia <b class="${cls === "alza" ? "sube-txt" : "baja-txt"}">${pesosCambio(hoy - esp)}</b></span></div>` : ""}
+        <div class="ciudades">${a.mercados} mercados · ${esc(a.ciudades)}</div>
+        <div class="consejo">${CONSEJO[tipo]}</div></article>`;
+    }).join("") : '<p class="vacio">Sin alertas en este boletín.</p>';
+  }
+}
+
+// ---------- vista: pronóstico ----------
+function llenarCiudadesPronostico() {
+  const p = estado.catalogo.find((x) => x.producto === $("producto").value);
+  const ciudades = p?.ciudades || [];
+  $("ciudad").innerHTML = '<option value="">Todo el país</option>' + ciudades.map((c) => `<option>${esc(c)}</option>`).join("");
+  $("ciudad").value = ciudades.includes(estado.ciudad) ? estado.ciudad : "";
+}
+
+async function pintarPronostico() {
+  const q = new URLSearchParams({ producto: $("producto").value, ciudad: $("ciudad").value });
+  let respuesta;
+  try { respuesta = await api("/v1/pronosticos?" + q); }
+  catch (e) { $("meses").innerHTML = `<p class="vacio">${esc(e.message)}</p>`; if (estado.grafica) estado.grafica.destroy(); return; }
+  const { datos, origen } = respuesta, f = factor();
+  const s = datos.serie, etiquetas = s.map((x) => { const [a, m] = x.mes.split("-").map(Number); return MESES[m - 1].slice(0, 3) + " " + String(a).slice(2); });
+  const real = s.map((x) => (x.tipo === "real" ? x.precio_kg * f : null));
+  const ultimo = real.map((v, i) => i).filter((i) => real[i] !== null).pop();
+  const pron = s.map((x, i) => (x.tipo === "pronostico" ? x.precio_kg * f : i === ultimo ? real[i] : null));
+  $("meses").innerHTML = s.filter((x) => x.tipo === "pronostico").map((x) => {
+    const [a, m] = x.mes.split("-").map(Number);
+    const cerrado = new Date(a, m, 1) <= new Date();
+    return `<div class="mes"><small>${MESES[m - 1]} ${a}${cerrado ? ' · <span title="El mes ya terminó; el reentrenamiento del día 2 lo incorpora como dato real">mes cerrado</span>' : ""}</small><div class="valor num">${pesos(x.precio_kg)}</div><p>por ${unidadTxt()} · rango ${pesos(x.minimo)} – ${pesos(x.maximo)}</p></div>`;
+  }).join("");
+  if (estado.grafica) estado.grafica.destroy();
+  estado.grafica = new Chart($("grafica"), {
+    type: "line",
+    data: { labels: etiquetas, datasets: [
+      { label: "Máximo esperado", data: s.map((x) => (x.maximo == null ? null : x.maximo * f)), borderWidth: 0, pointRadius: 0, backgroundColor: "rgba(227,0,121,.13)", fill: "+1" },
+      { label: "Mínimo esperado", data: s.map((x) => (x.minimo == null ? null : x.minimo * f)), borderWidth: 0, pointRadius: 0 },
+      { label: "Precio real", data: real, borderColor: "#1D1D1B", backgroundColor: "#1D1D1B", borderWidth: 2.5, pointRadius: 2.5, tension: .25 },
+      { label: "Pronóstico", data: pron, borderColor: "#E30079", backgroundColor: "#E30079", borderDash: [6, 4], borderWidth: 2.5, pointRadius: 4, tension: .25 } ] },
+    options: { maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+      plugins: { legend: { labels: { filter: (i) => !i.text.includes("esperado"), usePointStyle: true } },
+                 tooltip: { callbacks: { label: (c) => (c.raw == null ? null : `${c.dataset.label}: $${Math.round(c.raw).toLocaleString("es-CO")}`) } } },
+      scales: { y: { ticks: { callback: (v) => "$" + Math.round(v).toLocaleString("es-CO") }, grid: { color: "#F0ECE8" } }, x: { grid: { display: false } } } } });
+  $("origen").textContent = "Datos servidos desde " + (origen === "cache" ? "la caché en Firestore." : "BigQuery (y guardados en caché).");
+}
+
+// ---------- navegación ----------
+function mostrar(vista) {
+  for (const v of ["hoy", "alertas", "pronostico"]) $("vista-" + v).hidden = v !== vista;
+  $$(".pestana").forEach((b) => { b.classList.toggle("activa", b.dataset.vista === vista); b.setAttribute("aria-selected", b.dataset.vista === vista); });
+  guardar("vista", vista);
+  if (vista === "pronostico" && $("producto").value) pintarPronostico();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function irAPronostico(producto) {
+  if (estado.catalogo.some((p) => p.producto === producto)) { $("producto").value = producto; llenarCiudadesPronostico(); }
+  mostrar("pronostico");
+}
+function repintar() { pintarHoy(); pintarAlertas(); if (!$("vista-pronostico").hidden) pintarPronostico(); }
+
+$$(".pestana").forEach((b) => (b.onclick = () => mostrar(b.dataset.vista)));
+$$(".unidad button").forEach((b) => (b.onclick = () => {
+  estado.unidad = b.dataset.unidad; guardar("unidad", estado.unidad);
+  $$(".unidad button").forEach((x) => x.classList.toggle("activa", x === b)); repintar();
+}));
+$("ciudad-global").onchange = (e) => { estado.ciudad = e.target.value; guardar("ciudad", estado.ciudad); estado.abierto = null; llenarCiudadesPronostico(); repintar(); };
+$("buscar").oninput = (e) => { estado.busqueda = e.target.value; pintarTabla(); };
+$$("[data-filtro]").forEach((b) => (b.onclick = () => {
+  estado.filtro = b.dataset.filtro; pintarTabla();
+  if (b.classList.contains("kpi")) document.querySelector(".precios").scrollIntoView({ behavior: "smooth", block: "start" });
+}));
+$("tabla").onclick = (e) => {
+  const boton = e.target.closest("[data-pronostico]"); if (boton) return irAPronostico(boton.dataset.pronostico);
+  const fila = e.target.closest("tr.fila"); if (!fila) return;
+  estado.abierto = estado.abierto === fila.dataset.producto ? null : fila.dataset.producto; pintarTabla();
+};
+for (const id of ["subieron", "bajaron"]) $(id).onclick = (e) => {
+  const li = e.target.closest("[data-producto]"); if (!li) return;
+  estado.abierto = li.dataset.producto; estado.filtro = "todos"; estado.busqueda = ""; $("buscar").value = ""; pintarTabla();
+  document.querySelector(`tr.fila[data-producto="${CSS.escape(li.dataset.producto)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+};
+for (const id of ["alzas", "bajas"]) $(id).onclick = (e) => { const a = e.target.closest("[data-producto]"); if (a) irAPronostico(a.dataset.producto); };
+$("producto").onchange = () => { llenarCiudadesPronostico(); pintarPronostico(); };
+$("ciudad").onchange = pintarPronostico;
+
+// ---------- sesión ----------
+async function iniciar() {
+  if (estado.iniciado) return; estado.iniciado = true;
+  estado.unidad = leer("unidad") === "lb" ? "lb" : "kg";
+  $$(".unidad button").forEach((x) => x.classList.toggle("activa", x.dataset.unidad === estado.unidad));
+  try {
+    const { datos } = await api("/v1/alertas");
+    estado.fecha = datos.fecha; estado.alertas = datos.alertas || []; estado.precios = datos.precios || [];
+    if (estado.precios[0]?.fecha) estado.fecha = estado.precios[0].fecha;
+  } catch (e) { $("sub-hoy").textContent = "No se pudo cargar el boletín: " + e.message; }
+  const ciudades = [...new Set(estado.precios.map((r) => r.ciudad).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+  const preferida = leer("ciudad");
+  estado.ciudad = ciudades.includes(preferida) ? preferida : "";
+  $("ciudad-global").innerHTML = '<option value="">Todo el país</option>' + ciudades.map((c) => `<option>${esc(c)}</option>`).join("");
+  $("ciudad-global").value = estado.ciudad;
+  try {
+    estado.catalogo = (await api("/v1/productos")).datos.productos;
+    $("producto").innerHTML = estado.catalogo.map((p) => `<option>${esc(p.producto)}</option>`).join("");
+    $("producto").value = estado.catalogo.some((p) => p.producto === "Tomate") ? "Tomate" : estado.catalogo[0]?.producto;
+    llenarCiudadesPronostico();
+  } catch (e) { $("meses").innerHTML = `<p class="vacio">${esc(e.message)}</p>`; }
+  pintarHoy(); pintarAlertas();
+  mostrar(["hoy", "alertas", "pronostico"].includes(leer("vista")) ? leer("vista") : "hoy");
+}
+
+$("entrar").onclick = async () => {
+  $("error").textContent = "";
+  try { await signInWithEmailAndPassword(auth, $("correo").value, $("clave").value); }
+  catch (e) { $("error").textContent = "No se pudo iniciar sesión: revise el correo y la contraseña."; }
+};
+$("clave").addEventListener("keydown", (e) => { if (e.key === "Enter") $("entrar").click(); });
+$("salir").onclick = () => { estado.iniciado = false; signOut(auth); };
+onAuthStateChanged(auth, (u) => {
+  $("portada").hidden = !!u; $("app").hidden = !u; $("salir").hidden = !u;
+  if (u) iniciar();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+.venv
+.git
+**/__pycache__
+.pytest_cache
+tests
+infra
+data
+docs
+sql
+scripts
+*.zip

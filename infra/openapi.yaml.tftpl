@@ -1,0 +1,60 @@
+swagger: "2.0"
+info:
+  title: Radar Canasta API
+  description: Alertas y pronósticos de precios mayoristas de alimentos (DANE-SIPSA).
+  version: "1.0.0"
+schemes: [https]
+produces: [application/json]
+x-google-backend:
+  address: ${backend}
+  deadline: 60.0
+securityDefinitions:
+  firebase:
+    authorizationUrl: ""
+    flow: implicit
+    type: oauth2
+    x-google-issuer: "https://securetoken.google.com/${proyecto}"
+    x-google-jwks_uri: "https://www.googleapis.com/service_accounts/v1/metadata/x509/securetoken@system.gserviceaccount.com"
+    x-google-audiences: "${proyecto}"
+security:
+  - firebase: []
+paths:
+  /:
+    get:
+      summary: Página web (el inicio de sesión ocurre en el navegador)
+      operationId: pagina
+      security: []
+      produces: [text/html]
+      responses:
+        "200": { description: OK }
+  /salud:
+    get:
+      summary: Estado del servicio
+      operationId: salud
+      security: []
+      responses:
+        "200": { description: OK }
+  /v1/productos:
+    get:
+      summary: Productos y ciudades con pronóstico
+      operationId: productos
+      responses:
+        "200": { description: OK }
+  /v1/alertas:
+    get:
+      summary: Último resumen de alertas sostenidas
+      operationId: alertas
+      responses:
+        "200": { description: OK }
+        "404": { description: Aún no hay alertas }
+  /v1/pronosticos:
+    get:
+      summary: Precio real reciente y pronóstico de un producto
+      operationId: pronosticos
+      parameters:
+        - { name: producto, in: query, required: true, type: string }
+        - { name: ciudad, in: query, required: false, type: string }
+      responses:
+        "200": { description: OK }
+        "400": { description: Falta el producto }
+        "404": { description: Sin datos }
